@@ -320,22 +320,68 @@ st.altair_chart(chart_tone, use_container_width=True)
 # -------------------------------------------------------------------
 st.markdown("#### 기사 상세 목록")
 
-show_all = st.checkbox("전체 보기", value=False, help="체크 해제 시 상위 50개만 표시")
+show_all = st.checkbox("전체 보기", value=False, help="체크 해제 시 상위 50개만 표시합니다.")
 
+# --------------------------
+# 데이터 구성
+# --------------------------
 df_table = df_filtered.sort_values("date", ascending=False).copy()
 df_table["날짜"] = df_table["date"].dt.date.astype(str)
-df_table["제목"] = df_table["title"]
+
+# 링크 + 마우스 오버 + 링크 없음 처리
+def make_title_cell(row):
+    if row["link"]:
+        return f'<a class="article-link" href="{row["link"]}" target="_blank">{row["title"]}</a>'
+    else:
+        return f'<span class="no-link">링크 없음</span>'
+
+df_table["제목"] = df_table.apply(make_title_cell, axis=1)
 df_table["카테고리"] = df_table["category"]
-df_table["논조"] = df_table["sentiment"].map(
-    {"positive": "긍정", "neutral": "중립", "negative": "부정"}
-)
+df_table["논조"] = df_table["sentiment"].map({"positive":"긍정","neutral":"중립","negative":"부정"})
 df_table["출처"] = df_table["source"]
 
 show_cols = ["날짜", "제목", "카테고리", "논조", "출처"]
+display_df = df_table[show_cols]
 
-if not show_all and len(df_table) > 50:
-    st.caption(f"필터 적용 후 총 {len(df_table)}개 기사 중 상위 50개만 표시합니다.")
-    st.dataframe(df_table[show_cols].head(50), use_container_width=True)
+# --------------------------
+# 50개 제한 적용
+# --------------------------
+if not show_all and len(display_df) > 50:
+    st.caption(f"필터 적용 후 총 {len(display_df)}개 기사 중 상위 50개만 표시합니다.")
+    display_df = display_df.head(50)
 else:
-    st.caption(f"필터 적용 후 총 {len(df_table)}개 기사 표시")
-    st.dataframe(df_table[show_cols], use_container_width=True)
+    st.caption(f"필터 적용 후 총 {len(display_df)}개 기사 표시")
+
+# --------------------------
+# CSS (마우스 오버 + 링크 스타일)
+# --------------------------
+table_css = """
+<style>
+table.dataframe tbody tr:hover {
+    background-color: #f0f8ff !important;  /* 마우스 오버 배경색 */
+}
+
+a.article-link {
+    color: #0066cc;
+    text-decoration: none;
+    font-weight: 500;
+}
+
+a.article-link:hover {
+    text-decoration: underline;
+}
+
+span.no-link {
+    color: #999;
+    font-style: italic;
+}
+</style>
+"""
+
+st.markdown(table_css, unsafe_allow_html=True)
+
+# --------------------------
+# HTML 테이블 출력
+# --------------------------
+html_table = display_df.to_html(escape=False, index=False)
+st.markdown(html_table, unsafe_allow_html=True)
